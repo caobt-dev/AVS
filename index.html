@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Vision Stress Test — Noise Lab</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg:        #080c0f;
+    --panel:     #0d1318;
+    --border:    #1a2830;
+    --accent:    #00e5a0;
+    --accent2:   #ff4060;
+    --accent3:   #ffd600;
+    --dim:       #2a3a44;
+    --text:      #c8dce6;
+    --text-dim:  #5a7a88;
+    --mono:      'Share Tech Mono', monospace;
+    --ui:        'Rajdhani', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--ui);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 34px; height: 34px;
+    border: 2px solid var(--accent);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .logo-icon::before {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    background: repeating-linear-gradient(
+      45deg,
+      var(--accent) 0, var(--accent) 2px,
+      transparent 2px, transparent 6px
+    );
+    opacity: 0.5;
+  }
+
+  .logo-icon::after {
+    content: '⚡';
+    font-size: 13px;
+    position: relative;
+    z-index: 1;
+  }
+
+  h1 {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .header-sub {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    font-family: var(--mono);
+  }
+
+  .header-sep { flex: 1; }
+
+  .status-bar {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    display: flex;
+    gap: 18px;
+    align-items: center;
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--dim);
+    display: inline-block;
+    margin-right: 5px;
+    transition: background 0.3s;
+  }
+
+  .status-dot.active { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  /* ── LAYOUT ── */
+  .app-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 300px;
+    min-width: 300px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    padding: 14px 18px 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::before {
+    content: '//';
+    color: var(--accent);
+    opacity: 0.6;
+  }
+
+  /* ── NOISE MODULES ── */
+  .noise-list { padding: 8px 0; }
+
+  .noise-module {
+    padding: 10px 18px;
+    border-bottom: 1px solid rgba(26,40,48,0.5);
+    transition: background 0.15s;
+  }
+
+  .noise-module:hover { background: rgba(0,229,160,0.03); }
+
+  .module-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 7px;
+  }
+
+  .toggle-btn {
+    width: 32px; height: 18px;
+    background: var(--dim);
+    border-radius: 9px;
+    position: relative;
+    cursor: pointer;
+    border: none;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+
+  .toggle-btn::after {
+    content: '';
+    position: absolute;
+    width: 12px; height: 12px;
+    background: var(--bg);
+    border-radius: 50%;
+    top: 3px; left: 3px;
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  .toggle-btn.on {
+    background: var(--accent);
+  }
+
+  .toggle-btn.on::after {
+    transform: translateX(14px);
+    background: var(--bg);
+  }
+
+  .module-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    flex: 1;
+    letter-spacing: 0.5px;
+  }
+
+  .module-tag {
+    font-size: 9px;
+    font-family: var(--mono);
+    padding: 2px 5px;
+    border-radius: 2px;
+    background: rgba(26,40,48,1);
+    color: var(--text-dim);
+    border: 1px solid var(--dim);
+    letter-spacing: 1px;
+  }
+
+  .module-tag.spatial  { color: #5bc8f5; border-color: rgba(91,200,245,0.3); }
+  .module-tag.spectral { color: #b06cf0; border-color: rgba(176,108,240,0.3); }
+  .module-tag.spatial.adversarial { color: #ff8040; border-color: rgba(255,128,64,0.3); }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .slider-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    width: 20px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 3px;
+    background: var(--dim);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+    position: relative;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 5px rgba(0,229,160,0.5);
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+
+  input[type="range"]:disabled::-webkit-slider-thumb {
+    background: var(--dim);
+    box-shadow: none;
+  }
+
+  input[type="range"]:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .slider-val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    width: 32px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .slider-val.disabled { color: var(--text-dim); }
+
+  /* ── ACTION BUTTONS ── */
+  .actions {
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+  }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 10px 14px;
+    border-radius: 3px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+
+  .btn-primary:hover { background: #00ffb3; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,229,160,0.3); }
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--dim);
+  }
+
+  .btn-secondary:hover { border-color: var(--text-dim); color: var(--text); }
+
+  .btn-save {
+    background: transparent;
+    color: var(--accent3);
+    border: 1px solid rgba(255,214,0,0.3);
+  }
+
+  .btn-save:hover { border-color: var(--accent3); background: rgba(255,214,0,0.05); }
+
+  .btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  /* ── CANVAS AREA ── */
+  .canvas-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .canvas-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .coord-display {
+    display: flex;
+    gap: 14px;
+  }
+
+  .coord-item span { color: var(--accent); }
+
+  .selection-info { margin-left: auto; }
+
+  .selection-info span { color: var(--accent3); }
+
+  .canvas-scroll {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 24px;
+    position: relative;
+  }
+
+  .canvas-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+  .canvas-scroll::-webkit-scrollbar-track { background: var(--bg); }
+  .canvas-scroll::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 4px; }
+
+  /* ── DROP ZONE ── */
+  #drop-zone {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    cursor: pointer;
+    z-index: 10;
+    transition: all 0.2s;
+  }
+
+  #drop-zone.hidden { display: none; }
+
+  .drop-inner {
+    border: 2px dashed var(--dim);
+    border-radius: 8px;
+    padding: 52px 72px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .drop-inner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      -45deg,
+      transparent 0,
+      transparent 18px,
+      rgba(0,229,160,0.02) 18px,
+      rgba(0,229,160,0.02) 36px
+    );
+  }
+
+  #drop-zone:hover .drop-inner,
+  #drop-zone.drag-over .drop-inner {
+    border-color: var(--accent);
+    background: rgba(0,229,160,0.04);
+  }
+
+  .drop-icon {
+    font-size: 48px;
+    opacity: 0.4;
+    line-height: 1;
+  }
+
+  .drop-title {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--text);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .drop-sub {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  /* ── CANVAS WRAPPER ── */
+  #canvas-wrapper {
+    display: none;
+    position: relative;
+    line-height: 0;
+    cursor: crosshair;
+  }
+
+  #canvas-wrapper.visible { display: inline-block; }
+
+  #main-canvas {
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  #overlay-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+  }
+
+  /* ── PROGRESS ── */
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 2px;
+    background: var(--accent);
+    width: 0%;
+    z-index: 999;
+    transition: width 0.1s, opacity 0.3s;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* ── SCANLINE OVERLAY ── */
+  .scanline-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+  }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 10px 18px;
+    border-radius: 3px;
+    box-shadow: 0 4px 20px rgba(0,229,160,0.2);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.25s;
+    pointer-events: none;
+    z-index: 9999;
+    letter-spacing: 1px;
+  }
+
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.error { border-color: var(--accent2); color: var(--accent2); box-shadow: 0 4px 20px rgba(255,64,96,0.2); }
+
+  /* ── GRID LINES on empty bg ── */
+  .canvas-scroll {
+    background-image:
+      linear-gradient(rgba(26,40,48,0.4) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(26,40,48,0.4) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+</style>
+</head>
+<body>
+<div class="scanline-overlay"></div>
+<div id="progress-bar"></div>
+<div id="toast"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-badge">
+    <div class="logo-icon"></div>
+    <div>
+      <h1>AI Vision Stress Test</h1>
+      <div class="header-sub">NOISE LABORATORY v1.0</div>
+    </div>
+  </div>
+  <div class="header-sep"></div>
+  <div class="status-bar">
+    <div id="status-img">
+      <span class="status-dot" id="dot-img"></span>IMG: <span id="info-size">—</span>
+    </div>
+    <div>
+      <span class="status-dot" id="dot-sel"></span>SEL: <span id="info-sel">NONE</span>
+    </div>
+    <div id="active-count">
+      <span class="status-dot active"></span>ACTIVE: <span id="noise-count">0</span>
+    </div>
+  </div>
+</header>
+
+<!-- BODY -->
+<div class="app-body">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="section-label">Noise Modules</div>
+    <div class="noise-list" id="noise-list"></div>
+
+    <div class="section-label">Actions</div>
+    <div class="actions">
+      <button class="btn btn-primary" id="btn-apply" disabled>
+        ▶ Apply Noise
+      </button>
+      <button class="btn btn-secondary" id="btn-reset" disabled>
+        ↺ Reset Image
+      </button>
+      <button class="btn btn-save" id="btn-save" disabled>
+        ↓ Export PNG
+      </button>
+    </div>
+  </aside>
+
+  <!-- CANVAS AREA -->
+  <div class="canvas-area">
+    <div class="canvas-toolbar">
+      <div class="coord-display">
+        <div class="coord-item">X: <span id="coord-x">—</span></div>
+        <div class="coord-item">Y: <span id="coord-y">—</span></div>
+      </div>
+      <div>|</div>
+      <div>DRAG TO SELECT REGION · RIGHT-CLICK TO CLEAR</div>
+      <div class="selection-info">
+        REGION: <span id="sel-display">full image</span>
+      </div>
+    </div>
+
+    <div class="canvas-scroll" id="canvas-scroll">
+      <!-- DROP ZONE -->
+      <div id="drop-zone">
+        <div class="drop-inner">
+          <div class="drop-icon">⬡</div>
+          <div class="drop-title">Load Image</div>
+          <div class="drop-sub">
+            Click to browse or drag &amp; drop<br>
+            PNG · JPG · WEBP · BMP<br>
+            <br>Original resolution preserved
+          </div>
+        </div>
+      </div>
+
+      <!-- CANVAS WRAPPER -->
+      <div id="canvas-wrapper">
+        <canvas id="main-canvas"></canvas>
+        <canvas id="overlay-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<input type="file" id="file-input" accept="image/*" style="display:none">
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+const state = {
+  originalImageData: null,   // ImageData of the original upload
+  currentImageData: null,    // ImageData currently displayed
+  selection: null,           // {x,y,w,h} in canvas coords
+  isDragging: false,
+  dragStart: null,
+};
+
+// ═══════════════════════════════════════════════════════════
+//  NOISE MODULE DEFINITIONS
+// ═══════════════════════════════════════════════════════════
+const NOISE_MODULES = [
+  {
+    id: 'displacement',
+    name: 'Displacement',
+    tag: 'SPATIAL',
+    tagClass: 'spatial',
+    defaultIntensity: 40,
+    description: 'Pixel displacement via sin/cos wave',
+  },
+  {
+    id: 'black_stripe',
+    name: 'Black Stripe',
+    tag: 'SPATIAL',
+    tagClass: 'spatial',
+    defaultIntensity: 30,
+    description: 'Horizontal black stripes',
+  },
+  {
+    id: 'hf_noise',
+    name: 'High Freq Noise',
+    tag: 'SPECTRAL',
+    tagClass: 'spectral',
+    defaultIntensity: 50,
+    description: 'High-frequency RGB noise',
+  },
+  {
+    id: 'edge_smash',
+    name: 'Edge Smash',
+    tag: 'SPATIAL',
+    tagClass: 'spatial',
+    defaultIntensity: 35,
+    description: 'Local blur on edge regions',
+  },
+  {
+    id: 'phase_shuffle',
+    name: 'Phase Shuffle',
+    tag: 'SPECTRAL',
+    tagClass: 'spectral',
+    defaultIntensity: 45,
+    description: 'Random pixel block permutation',
+  },
+  {
+    id: 'classifier_killer',
+    name: 'Classifier Killer',
+    tag: 'SPECTRAL',
+    tagClass: 'spectral',
+    defaultIntensity: 50,
+    description: 'Color pattern noise targeting classifiers',
+  },
+  {
+    id: 'adversarial_patch',
+    name: 'Adversarial Patch',
+    tag: 'ADV',
+    tagClass: 'spatial adversarial',
+    defaultIntensity: 60,
+    description: 'Random color patch in corner',
+  },
+];
+
+// module state map
+const moduleState = {};
+NOISE_MODULES.forEach(m => {
+  moduleState[m.id] = { enabled: false, intensity: m.defaultIntensity };
+});
+
+// ═══════════════════════════════════════════════════════════
+//  DOM REFS
+// ═══════════════════════════════════════════════════════════
+const dropZone       = document.getElementById('drop-zone');
+const fileInput      = document.getElementById('file-input');
+const canvasWrapper  = document.getElementById('canvas-wrapper');
+const mainCanvas     = document.getElementById('main-canvas');
+const overlayCanvas  = document.getElementById('overlay-canvas');
+const ctx            = mainCanvas.getContext('2d', { willReadFrequently: true });
+const octx           = overlayCanvas.getContext('2d');
+const btnApply       = document.getElementById('btn-apply');
+const btnReset       = document.getElementById('btn-reset');
+const btnSave        = document.getElementById('btn-save');
+const noiseList      = document.getElementById('noise-list');
+const infoSize       = document.getElementById('info-size');
+const infoSel        = document.getElementById('info-sel');
+const selDisplay     = document.getElementById('sel-display');
+const coordX         = document.getElementById('coord-x');
+const coordY         = document.getElementById('coord-y');
+const noiseCount     = document.getElementById('noise-count');
+const dotImg         = document.getElementById('dot-img');
+const dotSel         = document.getElementById('dot-sel');
+const progressBar    = document.getElementById('progress-bar');
+const toast          = document.getElementById('toast');
+
+// ═══════════════════════════════════════════════════════════
+//  BUILD SIDEBAR UI
+// ═══════════════════════════════════════════════════════════
+function buildSidebar() {
+  noiseList.innerHTML = '';
+  NOISE_MODULES.forEach(m => {
+    const mod = document.createElement('div');
+    mod.className = 'noise-module';
+
+    const ms = moduleState[m.id];
+
+    mod.innerHTML = `
+      <div class="module-header">
+        <button class="toggle-btn ${ms.enabled ? 'on' : ''}" data-id="${m.id}" aria-label="Toggle ${m.name}"></button>
+        <span class="module-name">${m.name}</span>
+        <span class="module-tag ${m.tagClass}">${m.tag}</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">0</span>
+        <input type="range" min="0" max="100" value="${ms.intensity}"
+               data-id="${m.id}"
+               ${ms.enabled ? '' : 'disabled'}
+               aria-label="${m.name} intensity">
+        <span class="slider-val ${ms.enabled ? '' : 'disabled'}" id="val-${m.id}">${ms.intensity}%</span>
+      </div>
+    `;
+
+    // toggle
+    mod.querySelector('.toggle-btn').addEventListener('click', () => {
+      ms.enabled = !ms.enabled;
+      updateModuleUI(mod, m.id);
+      updateNoiseCount();
+    });
+
+    // slider
+    mod.querySelector('input[type="range"]').addEventListener('input', e => {
+      ms.intensity = parseInt(e.target.value);
+      document.getElementById(`val-${m.id}`).textContent = ms.intensity + '%';
+    });
+
+    noiseList.appendChild(mod);
+  });
+}
+
+function updateModuleUI(modEl, id) {
+  const ms = moduleState[id];
+  const toggleBtn = modEl.querySelector('.toggle-btn');
+  const slider    = modEl.querySelector('input[type="range"]');
+  const valEl     = document.getElementById(`val-${id}`);
+
+  toggleBtn.classList.toggle('on', ms.enabled);
+  slider.disabled = !ms.enabled;
+  valEl.classList.toggle('disabled', !ms.enabled);
+}
+
+function updateNoiseCount() {
+  const count = Object.values(moduleState).filter(m => m.enabled).length;
+  noiseCount.textContent = count;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  IMAGE LOADING
+// ═══════════════════════════════════════════════════════════
+function loadImageFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('Invalid file type', true);
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      // Set canvas to full image resolution
+      mainCanvas.width  = img.width;
+      mainCanvas.height = img.height;
+      overlayCanvas.width  = img.width;
+      overlayCanvas.height = img.height;
+
+      ctx.drawImage(img, 0, 0);
+      state.originalImageData = ctx.getImageData(0, 0, img.width, img.height);
+      state.currentImageData  = ctx.getImageData(0, 0, img.width, img.height);
+      state.selection = null;
+
+      dropZone.classList.add('hidden');
+      canvasWrapper.classList.add('visible');
+
+      btnApply.disabled = false;
+      btnReset.disabled = false;
+      btnSave.disabled  = false;
+      dotImg.classList.add('active');
+
+      infoSize.textContent = `${img.width}×${img.height}`;
+      updateSelectionDisplay();
+      drawOverlay();
+      showToast(`Loaded: ${img.width}×${img.height}`);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  CANVAS MOUSE EVENTS (Selection)
+// ═══════════════════════════════════════════════════════════
+function getCanvasPos(e) {
+  const rect = mainCanvas.getBoundingClientRect();
+  const scaleX = mainCanvas.width  / rect.width;
+  const scaleY = mainCanvas.height / rect.height;
+  return {
+    x: Math.round((e.clientX - rect.left) * scaleX),
+    y: Math.round((e.clientY - rect.top)  * scaleY),
+  };
+}
+
+canvasWrapper.addEventListener('mousedown', e => {
+  if (!state.originalImageData) return;
+  if (e.button === 2) { // right-click: clear selection
+    e.preventDefault();
+    state.selection = null;
+    updateSelectionDisplay();
+    drawOverlay();
+    return;
+  }
+  if (e.button !== 0) return;
+  state.isDragging = true;
+  state.dragStart  = getCanvasPos(e);
+  state.selection  = null;
+});
+
+canvasWrapper.addEventListener('mousemove', e => {
+  if (!state.originalImageData) return;
+  const pos = getCanvasPos(e);
+  coordX.textContent = pos.x;
+  coordY.textContent = pos.y;
+
+  if (!state.isDragging) return;
+  const ds = state.dragStart;
+  state.selection = normalizeRect(ds.x, ds.y, pos.x, pos.y,
+    mainCanvas.width, mainCanvas.height);
+  drawOverlay();
+  updateSelectionDisplay();
+});
+
+canvasWrapper.addEventListener('mouseup', e => {
+  if (e.button !== 0) return;
+  if (state.isDragging) {
+    state.isDragging = false;
+    // discard tiny selections
+    if (state.selection && (state.selection.w < 4 || state.selection.h < 4)) {
+      state.selection = null;
+      drawOverlay();
+      updateSelectionDisplay();
+    }
+  }
+});
+
+canvasWrapper.addEventListener('mouseleave', () => {
+  state.isDragging = false;
+});
+
+canvasWrapper.addEventListener('contextmenu', e => e.preventDefault());
+
+function normalizeRect(x1, y1, x2, y2, maxW, maxH) {
+  const x = Math.max(0, Math.min(x1, x2));
+  const y = Math.max(0, Math.min(y1, y2));
+  const x2c = Math.min(maxW, Math.max(x1, x2));
+  const y2c = Math.min(maxH, Math.max(y1, y2));
+  return { x, y, w: x2c - x, h: y2c - y };
+}
+
+function updateSelectionDisplay() {
+  if (state.selection) {
+    const s = state.selection;
+    selDisplay.textContent   = `${s.x},${s.y} → ${s.w}×${s.h}px`;
+    infoSel.textContent      = `${s.w}×${s.h}`;
+    dotSel.classList.add('active');
+  } else {
+    selDisplay.textContent  = 'full image';
+    infoSel.textContent     = 'NONE';
+    dotSel.classList.remove('active');
+  }
+}
+
+function drawOverlay() {
+  octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  if (!state.selection) return;
+  const { x, y, w, h } = state.selection;
+
+  // dim outside
+  octx.fillStyle = 'rgba(0,0,0,0.35)';
+  octx.fillRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+  // clear inside
+  octx.clearRect(x, y, w, h);
+
+  // fill inside
+  octx.fillStyle = 'rgba(0,229,160,0.08)';
+  octx.fillRect(x, y, w, h);
+
+  // dashed border
+  octx.strokeStyle = 'rgba(0,229,160,0.9)';
+  octx.lineWidth = 1.5;
+  octx.setLineDash([6, 4]);
+  octx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  octx.setLineDash([]);
+
+  // corner marks
+  const cs = 12;
+  octx.strokeStyle = '#00e5a0';
+  octx.lineWidth = 2.5;
+  [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach(([cx,cy]) => {
+    const dx = cx === x ? 1 : -1;
+    const dy = cy === y ? 1 : -1;
+    octx.beginPath();
+    octx.moveTo(cx, cy + dy*cs); octx.lineTo(cx, cy); octx.lineTo(cx + dx*cs, cy);
+    octx.stroke();
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PIXEL PROCESSING ENGINE
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Main apply function.
+ * Always resets from original → processes active modules sequentially.
+ */
+function applyNoise() {
+  if (!state.originalImageData) return;
+
+  // Determine region
+  const W = state.originalImageData.width;
+  const H = state.originalImageData.height;
+  const sel = state.selection
+    ? { ...state.selection }
+    : { x: 0, y: 0, w: W, h: H };
+
+  // Clamp selection
+  sel.x = Math.max(0, Math.min(sel.x, W - 1));
+  sel.y = Math.max(0, Math.min(sel.y, H - 1));
+  sel.w = Math.max(1, Math.min(sel.w, W - sel.x));
+  sel.h = Math.max(1, Math.min(sel.h, H - sel.y));
+
+  // Start from a fresh copy of original
+  const workingData = new ImageData(
+    new Uint8ClampedArray(state.originalImageData.data),
+    W, H
+  );
+
+  const activeModules = NOISE_MODULES.filter(m => moduleState[m.id].enabled);
+  if (activeModules.length === 0) {
+    // Just reset to original
+    ctx.putImageData(workingData, 0, 0);
+    state.currentImageData = workingData;
+    showToast('No modules active — image reset');
+    return;
+  }
+
+  setProgress(10);
+
+  // Process each module sequentially
+  activeModules.forEach((m, idx) => {
+    const t = moduleState[m.id].intensity / 100;
+    applyModule(m.id, workingData, sel, t, W, H);
+    setProgress(10 + Math.round(80 * (idx + 1) / activeModules.length));
+  });
+
+  ctx.putImageData(workingData, 0, 0);
+  state.currentImageData = workingData;
+
+  setProgress(100);
+  setTimeout(() => setProgress(0), 600);
+  showToast(`Applied ${activeModules.length} module(s)`);
+}
+
+function setProgress(val) {
+  progressBar.style.width = val + '%';
+  progressBar.style.opacity = val === 0 ? '0' : '1';
+}
+
+/**
+ * Apply a single module to workingData within sel region.
+ * IMPORTANT: reads from a copy, writes to workingData.
+ */
+function applyModule(id, workingData, sel, t, W, H) {
+  // Create a pixel-level copy for read operations
+  const srcData = new Uint8ClampedArray(workingData.data);
+  const dst     = workingData.data;
+
+  const { x: sx, y: sy, w: sw, h: sh } = sel;
+
+  switch (id) {
+    case 'displacement': {
+      const maxDisp = Math.round(t * 20);
+      if (maxDisp === 0) break;
+      for (let py = sy; py < sy + sh; py++) {
+        for (let px = sx; px < sx + sw; px++) {
+          const offX = Math.round(maxDisp * Math.sin(py * 0.05 + px * 0.03));
+          const offY = Math.round(maxDisp * Math.cos(px * 0.05 + py * 0.03));
+          const srcX = clamp(px + offX, 0, W - 1);
+          const srcY = clamp(py + offY, 0, H - 1);
+          const si = (srcY * W + srcX) * 4;
+          const di = (py  * W + px)   * 4;
+          dst[di]   = srcData[si];
+          dst[di+1] = srcData[si+1];
+          dst[di+2] = srcData[si+2];
+          // alpha preserved
+        }
+      }
+      break;
+    }
+
+    case 'black_stripe': {
+      const stripeStep = Math.max(2, Math.round(20 - t * 16)); // denser at high t
+      const stripeH    = Math.max(1, Math.round(t * 4));
+      for (let py = sy; py < sy + sh; py++) {
+        const localY = py - sy;
+        if (localY % stripeStep < stripeH) {
+          for (let px = sx; px < sx + sw; px++) {
+            const di = (py * W + px) * 4;
+            dst[di]   = 0;
+            dst[di+1] = 0;
+            dst[di+2] = 0;
+            // alpha preserved
+          }
+        }
+      }
+      break;
+    }
+
+    case 'hf_noise': {
+      const amp = Math.round(t * 128);
+      for (let py = sy; py < sy + sh; py++) {
+        for (let px = sx; px < sx + sw; px++) {
+          const di = (py * W + px) * 4;
+          dst[di]   = clamp(srcData[di]   + randSign() * rand(amp), 0, 255);
+          dst[di+1] = clamp(srcData[di+1] + randSign() * rand(amp), 0, 255);
+          dst[di+2] = clamp(srcData[di+2] + randSign() * rand(amp), 0, 255);
+          // alpha preserved
+        }
+      }
+      break;
+    }
+
+    case 'edge_smash': {
+      const radius = Math.max(1, Math.round(t * 8));
+      for (let py = sy; py < sy + sh; py++) {
+        for (let px = sx; px < sx + sw; px++) {
+          // Only apply near horizontal edges within selection
+          const edgeDist = Math.min(py - sy, sy + sh - 1 - py);
+          const edgeThreshold = Math.max(2, Math.round(t * sh * 0.3));
+          if (edgeDist > edgeThreshold) continue;
+
+          let r = 0, g = 0, b = 0, count = 0;
+          for (let ky = -radius; ky <= radius; ky++) {
+            for (let kx = -radius; kx <= radius; kx++) {
+              const nx = clamp(px + kx, sx, sx + sw - 1);
+              const ny = clamp(py + ky, sy, sy + sh - 1);
+              const si = (ny * W + nx) * 4;
+              r += srcData[si];
+              g += srcData[si+1];
+              b += srcData[si+2];
+              count++;
+            }
+          }
+          const di = (py * W + px) * 4;
+          dst[di]   = Math.round(r / count);
+          dst[di+1] = Math.round(g / count);
+          dst[di+2] = Math.round(b / count);
+          // alpha preserved
+        }
+      }
+      break;
+    }
+
+    case 'phase_shuffle': {
+      const blockSize = Math.max(2, Math.round(2 + t * 18));
+      // Collect block positions within selection
+      const blocks = [];
+      for (let by = sy; by < sy + sh; by += blockSize) {
+        for (let bx = sx; bx < sx + sw; bx += blockSize) {
+          blocks.push({ bx, by });
+        }
+      }
+      // Shuffle a fraction of blocks
+      const numShuffle = Math.round(blocks.length * t);
+      for (let i = 0; i < numShuffle; i++) {
+        const ia = Math.floor(Math.random() * blocks.length);
+        const ib = Math.floor(Math.random() * blocks.length);
+        const a = blocks[ia]; const b2 = blocks[ib];
+        if (ia === ib) continue;
+
+        // Swap block a and block b pixel data
+        for (let dy = 0; dy < blockSize; dy++) {
+          for (let dx = 0; dx < blockSize; dx++) {
+            const ax = a.bx + dx; const ay = a.by + dy;
+            const bx = b2.bx + dx; const bby = b2.by + dy;
+            if (ax >= W || ay >= H || bx >= W || bby >= H) continue;
+            if (ax < sx || ax >= sx+sw || ay < sy || ay >= sy+sh) continue;
+            if (bx < sx || bx >= sx+sw || bby < sy || bby >= sy+sh) continue;
+
+            const ai = (ay * W + ax) * 4;
+            const bi = (bby * W + bx) * 4;
+
+            // Read from srcData, write to dst
+            const tr = srcData[ai]; const tg = srcData[ai+1]; const tb = srcData[ai+2];
+            dst[ai]   = srcData[bi];   dst[ai+1] = srcData[bi+1]; dst[ai+2] = srcData[bi+2];
+            dst[bi]   = tr;            dst[bi+1] = tg;            dst[bi+2] = tb;
+          }
+        }
+      }
+      break;
+    }
+
+    case 'classifier_killer': {
+      // Checkerboard + sinusoidal color pattern targeting classifier channels
+      const patternFreq = 0.12 + t * 0.25;
+      const ampR = Math.round(t * 60);
+      const ampG = Math.round(t * 40);
+      const ampB = Math.round(t * 80);
+
+      for (let py = sy; py < sy + sh; py++) {
+        for (let px = sx; px < sx + sw; px++) {
+          const di = (py * W + px) * 4;
+          const checker = ((Math.floor(px * 0.1) + Math.floor(py * 0.1)) & 1) ? 1 : -1;
+          const wave    = Math.sin(px * patternFreq) * Math.cos(py * patternFreq);
+          dst[di]   = clamp(srcData[di]   + ampR * wave * checker, 0, 255);
+          dst[di+1] = clamp(srcData[di+1] + ampG * Math.sin(py * patternFreq * 1.3), 0, 255);
+          dst[di+2] = clamp(srcData[di+2] + ampB * Math.cos(px * patternFreq * 0.7) * checker, 0, 255);
+          // alpha preserved
+        }
+      }
+      break;
+    }
+
+    case 'adversarial_patch': {
+      // Draw a solid-color patch in one corner of the selection
+      const patchSize = Math.max(4, Math.round(t * Math.min(sw, sh) * 0.35));
+      // Random but seeded-ish color per apply
+      const pR = Math.floor(Math.random() * 256);
+      const pG = Math.floor(Math.random() * 256);
+      const pB = Math.floor(Math.random() * 256);
+
+      // Pick corner (top-left)
+      const px0 = sx;
+      const py0 = sy;
+
+      for (let py = py0; py < Math.min(py0 + patchSize, sy + sh, H); py++) {
+        for (let px = px0; px < Math.min(px0 + patchSize, sx + sw, W); px++) {
+          const di = (py * W + px) * 4;
+          // Blend with original based on intensity
+          dst[di]   = Math.round(srcData[di]   * (1 - t) + pR * t);
+          dst[di+1] = Math.round(srcData[di+1] * (1 - t) + pG * t);
+          dst[di+2] = Math.round(srcData[di+2] * (1 - t) + pB * t);
+          // alpha preserved
+        }
+      }
+      break;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════════════════════
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function rand(max)         { return Math.floor(Math.random() * (max + 1)); }
+function randSign()        { return Math.random() < 0.5 ? 1 : -1; }
+
+// ═══════════════════════════════════════════════════════════
+//  RESET
+// ═══════════════════════════════════════════════════════════
+function resetImage() {
+  if (!state.originalImageData) return;
+  const W = state.originalImageData.width;
+  const H = state.originalImageData.height;
+  const fresh = new ImageData(
+    new Uint8ClampedArray(state.originalImageData.data), W, H
+  );
+  ctx.putImageData(fresh, 0, 0);
+  state.currentImageData = fresh;
+  state.selection = null;
+  updateSelectionDisplay();
+  drawOverlay();
+  showToast('Image reset to original');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SAVE
+// ═══════════════════════════════════════════════════════════
+function saveImage() {
+  const link = document.createElement('a');
+  link.download = 'stress_test_output.png';
+  link.href = mainCanvas.toDataURL('image/png');
+  link.click();
+  showToast('Exported as PNG');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════════
+let toastTimer = null;
+function showToast(msg, error = false) {
+  toast.textContent = msg;
+  toast.className = 'show' + (error ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.className = ''; }, 2500);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  EVENT BINDINGS
+// ═══════════════════════════════════════════════════════════
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) loadImageFile(e.target.files[0]);
+  fileInput.value = '';
+});
+
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropZone.classList.add('drag-over');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) loadImageFile(e.dataTransfer.files[0]);
+});
+
+btnApply.addEventListener('click', applyNoise);
+btnReset.addEventListener('click', resetImage);
+btnSave.addEventListener('click',  saveImage);
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+buildSidebar();
+updateNoiseCount();
+</script>
+</body>
+</html>
